@@ -1,54 +1,80 @@
-# Lobby Radar Workshop Starter
+# Lobby Radar — Canada edition: Volatility & Bonus Intelligence
 
-This is the Day 2 starter project.
+> Домашнє завдання (Варіант 2 — «Додай свій бренд»), розширене.
+> Автор: Alex (Casino PM). Стартовий проєкт: `richardson117/workshop_day`.
 
-It is intentionally smaller than the full Lobby Radar MVP:
+Я взяв стартовий **Lobby Radar** і перетворив його на інструмент **слотової та бонусної розвідки конкурентів по Канаді**. Замість одного бренду додано **двох конкурентів** (WinLion, OnlyWin) і два нові аналітичні шари: **волатильність слотів** і **повний каталог бонусів**.
 
-- reads real competitor lobby snapshots from SQLite;
-- can run a live AU/DE scan when proxy env vars are configured;
-- shows a simple dashboard, New section changes, provider groups, and games.
+---
 
-## Run
+## Що додано
 
-```powershell
-python smoke_check.py
-python app.py
-```
+1. **Гео Canada (CA)** — живий скан без проксі (гео задається параметром `countries[]=CA`). AU/DE приховані з UI.
+2. **Два конкуренти** — winlion.com та only1.win, на одному API-движку (підтверджено: ідентичний публічний API).
+3. **Volatility Radar** — розподіл лобі по Low/Medium/High/Unknown у % для кожного бренду, зрізи: перші 3 полиці / бонусні / усе лобі; порівняння пліч-о-пліч.
+4. **Top slots side-by-side** — перші 3 полиці кожного бренду зі слотами, рангом і чипом волатильності.
+5. **Окремий Bonus Radar** (`/bonuses.html`) — повний каталог бонусів обох брендів: драбина депозитів, тижневі релоади, турніри, колеса — з вейджером, % , min/up-to сумами і **слотами фриспінів + їх волатильністю**.
+6. **Темна тема**, два глибокі модулі з тестами.
 
-Open:
-
-```text
-http://127.0.0.1:8765
-```
-
-## Live Scan
-
-Create a local `.env` file:
+## Як запустити
 
 ```bash
-cp .env.example .env
+python smoke_check.py        # перевірка БД
+python app.py                # http://127.0.0.1:8765
 ```
 
-Open `.env` and paste the workshop proxy values.
+- Головний дашборд: профіль волатильності + топ-слоти (гео CA).
+- Кнопка **«Bonus Radar →»** у шапці → каталог бонусів.
+- Оновити дані конкурентів: кнопка **«Run live scan»** (живий скан, без проксі) або `python competitor_lobby_monitor.py --geo CA`.
 
-```text
-GEO_PROXY_AU=http://USER:PASSWORD@HOST:PORT
-GEO_PROXY_DE=http://USER:PASSWORD@HOST:PORT
+```bash
+python -m unittest discover -s tests   # 32 тести (обидва глибокі модулі)
 ```
 
-Then restart `python app.py` and click **Run live scan** in the UI.
+---
 
-If no proxy is configured, the app still opens with seeded real snapshots.
+## На що «чіпляється» Claude (вимога завдання)
 
-## Workshop Goal
+### 1. Login (авторизація)
+- **Лобі ігор — публічне** (`/api/game/games`, без токенів) → живий скан працює без логіну.
+- **Бонуси — лише за логіном** (`/api/game/bonuses` → `401 Unauthorized`). Це не обходиться сканером.
+  **Рішення:** бонуси витягнуто з **залогінених HAR-файлів** (експорт мережі браузера) і збережено у `data/bonuses_ca.json`. HAR містить сесійні токени → **навмисно не комітиться** (`.gitignore`), у репо лише знеособлений результат.
 
-Pick one small product improvement that makes this tool more useful for your product team.
+### 2. Fetching ігор
+- Гра має нативне поле `volatility` (1–6), але заповнене не завжди (WinLion ~67%, OnlyWin ~27%).
+- Один і той самий слот має **різні `id` у різних брендів** → пряме зіставлення не працює.
+  **Рішення:** `VolatilityResolver` із пріоритетом: native → крос-заповнення за `id` → крос-заповнення за `назва+провайдер` → колекція «High Volatility» → евристична оцінка (`estimated`).
+- Фриспіни бонусів посилаються на `gameId`, якого часто **немає в HAR**.
+  **Рішення:** нерозпізнані `gameId` **дозапитуються наживо** (`/api/game/games?gameId[]=…`), що повертає назву, провайдера й нативну волатильність.
 
-Start from your own product need:
+### 3. Категорії
+- Бренди називають полиці **по-різному**: WinLion `top-games`, OnlyWin `top`/`au-top`.
+  **Рішення:** вибір колекцій за підрядком + **одна колекція на концепт**; порівняння за **позицією** («перші 3 полиці»), а не за назвою.
+- У лобі домішані **live/table** ігри, де волатильності не існує (роздували Unknown).
+  **Рішення:** `is_slot()` виключає live/table; інструмент аналізує лише слоти.
 
-- What decision should this tool help a PM make?
-- What signal is currently hard to notice?
-- What would make the lobby data easier to inspect?
-- What would make the output more useful for your business context?
+---
 
-Keep the change narrow, visible, and demoable.
+## Чому це value (для PM)
+
+- **Профіль волатильності конкурента** одним поглядом: видно, що WinLion будує лобі агресивніше (≈59% High), OnlyWin м'якший.
+- **Логіка фриспінів:** WinLion крутить FS лише на **власних coin-слотах** (утримання), OnlyWin — на **відомих хітах** (Wolf Gold) для залучення.
+- **Бонусна драбина:** WinLion акцент на 2-му депозиті (125%), OnlyWin росте до **200%** на 3-му; релоади OnlyWin легші (x35 проти x40).
+- Усе це раніше збиралося вручну по сайтах — тепер це дашборд, що оновлюється одним кліком.
+
+---
+
+## Архітектура
+
+| Файл | Роль |
+|------|------|
+| `volatility.py` | 🔵 Глибокий модуль: визначення бенду волатильності (native → cross-fill → collection → estimate) |
+| `platform_scanner.py` | 🔵 Глибокий модуль: конфігурований сканер обох брендів (один API-движок) |
+| `competitor_lobby_monitor.py` | Живий скан (+ гео CA без проксі) |
+| `app.py` | HTTP-сервер + API (`/api/overview`, `/api/bonuses`) |
+| `lobby_db.py` | SQLite (+ колонка `volatility`) |
+| `static/` | Два дашборди (lobby + bonuses), темна тема |
+| `tests/` | 32 юніт-тести обох глибоких модулів |
+| `issues/prd-…md` | PRD, написаний через скіл `/write-a-prd` |
+
+**Дані бонусів:** `data/bonuses_ca.json` — знеособлений каталог, витягнутий із залогінених HAR (login-only, не live). HAR-файли в репо не входять.

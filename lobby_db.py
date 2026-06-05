@@ -3,7 +3,7 @@ import sqlite3
 from pathlib import Path
 
 
-DEFAULT_DB_PATH = Path("data") / "lobby_monitor.sqlite3"
+DEFAULT_DB_PATH = Path(__file__).resolve().parent / "data" / "lobby_monitor.sqlite3"
 DEFAULT_PROJECT = "Casino Lobby Radar"
 
 
@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS games (
   provider_blocked_countries_json TEXT,
   collections_json TEXT,
   image_url TEXT,
+  volatility INTEGER,
   UNIQUE(brand_run_id, position, identity)
 );
 
@@ -139,6 +140,7 @@ def ensure_migrations(conn):
     for name, definition in {
         "category_label": "TEXT",
         "category_canonical": "TEXT",
+        "volatility": "INTEGER",
     }.items():
         if name not in columns:
             conn.execute(f"ALTER TABLE games ADD COLUMN {name} {definition}")
@@ -261,9 +263,9 @@ def ingest_snapshot(conn, snapshot, source_path=None, project_name=DEFAULT_PROJE
                   brand_run_id, position, category, category_label, category_canonical,
                   title, provider, provider_id, identity,
                   seo_title, is_geo_available, provider_blocked_countries_json,
-                  collections_json, image_url
+                  collections_json, image_url, volatility
                 )
-                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     brand_run_id,
@@ -280,6 +282,7 @@ def ingest_snapshot(conn, snapshot, source_path=None, project_name=DEFAULT_PROJE
                     json.dumps(game.get("provider_blocked_countries") or [], ensure_ascii=False),
                     json.dumps(game.get("collections") or [], ensure_ascii=False),
                     game.get("image_url"),
+                    game.get("volatility"),
                 ),
             )
     conn.commit()

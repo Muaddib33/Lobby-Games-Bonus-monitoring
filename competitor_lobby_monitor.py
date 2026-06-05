@@ -46,6 +46,7 @@ GEO = {
         "accept_language": "en-AU,en;q=0.9",
         "timezone": "Australia/Sydney",
         "env_proxy": "GEO_PROXY_AU",
+        "requires_proxy": True,
         "rocketplay_url": "https://rocketplay.com/en-AU/",
         "rocketplay_category": "top:au",
         "lucky_url": "https://www.luckydreams.com/en-AU",
@@ -56,11 +57,22 @@ GEO = {
         "accept_language": "de-DE,de;q=0.9,en;q=0.7",
         "timezone": "Europe/Berlin",
         "env_proxy": "GEO_PROXY_DE",
+        "requires_proxy": True,
         "rocketplay_url": "https://rocketplay.com/de-DE/",
         "rocketplay_category": "top:de",
         "lucky_url": "https://www.luckydreams.com/de-DE",
         "lucky_category": "popular:de-DE",
-    }
+    },
+    # Canada: scanned via the generic platform_scanner (WinLion + OnlyWin).
+    # The public games API selects geo via countries[]=CA, so no proxy is needed.
+    "CA": {
+        "label": "Canada",
+        "accept_language": "en-CA,en;q=0.9,fr-CA;q=0.7",
+        "timezone": "America/Toronto",
+        "env_proxy": "GEO_PROXY_CA",
+        "requires_proxy": False,
+        "use_platform_scanner": True,
+    },
 }
 
 
@@ -581,6 +593,11 @@ def write_csv(path, snapshot):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     load_local_env()
     parser = argparse.ArgumentParser(description="Geo-aware competitor lobby monitor")
     parser.add_argument("--geo", default="AU", choices=sorted(GEO.keys()))
@@ -590,14 +607,30 @@ def main():
     args = parser.parse_args()
 
     geo = {**GEO[args.geo], "code": args.geo}
-    proxy = os.environ.get(geo["env_proxy"])
-    if not proxy:
+    proxy = os.environ.get(geo.get("env_proxy", "")) or None
+    if geo.get("requires_proxy", True) and not proxy:
         print(f"Missing proxy env var: {geo['env_proxy']}", file=sys.stderr)
         return 2
 
     opener = build_opener(proxy)
     headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     proxy_check, proxy_error = safe_request(request_json, opener, "GET", "https://ipinfo.io/json", headers)
+
+    if geo.get("use_platform_scanner"):
+        from platform_scanner import scan_geo
+
+        def get_json(url):
+            result, error = safe_request(request_json, opener, "GET", url, headers)
+            return (result["json"] if result else None), error
+
+        competitors = scan_geo(get_json, args.geo)
+    else:
+        competitors = [
+            fetch_rocketplay(opener, geo),
+            fetch_lucky_dreams(opener, geo),
+            fetch_onlywin(opener, geo),
+        ]
+
     snapshot = {
         "run_at": utc_now(),
         "geo": {
@@ -607,11 +640,7 @@ def main():
             "timezone": geo["timezone"],
         },
         "proxy_check": proxy_check["json"] if proxy_check else {"error": proxy_error},
-        "competitors": [
-            fetch_rocketplay(opener, geo),
-            fetch_lucky_dreams(opener, geo),
-            fetch_onlywin(opener, geo),
-        ],
+        "competitors": competitors,
     }
 
     out_dir = Path(args.out_dir)

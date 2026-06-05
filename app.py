@@ -11,11 +11,29 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from lobby_db import DEFAULT_DB_PATH, connect, init_db, rows_to_dicts
+from volatility import (
+    BANDS_ORDER,
+    build_reference_index,
+    build_title_index,
+    is_bonus_game,
+    is_slot,
+    resolve,
+    summarize_mix,
+)
+
+# Use the heuristic estimator as a last-resort volatility source ("estimated").
+ENABLE_ESTIMATE = True
 
 
 ROOT = Path(__file__).parent
 STATIC_DIR = ROOT / "static"
-SUPPORTED_SCAN_GEOS = {"AU", "DE"}
+SUPPORTED_SCAN_GEOS = {"CA"}
+# Geos whose public API selects the market via a query param, so a live scan
+# needs no residential proxy.
+NO_PROXY_SCAN_GEOS = {"CA"}
+# Geos shown in the UI. The AU/DE seed data stays in the DB but is hidden.
+ACTIVE_GEOS = ("CA",)
+DEFAULT_GEO = "CA"
 JOBS = {}
 
 
@@ -111,6 +129,7 @@ def ensure_defaults(conn):
     defaults = [
         ("AU", "Australia", "Australia/Sydney", "en-AU,en;q=0.9"),
         ("DE", "Germany", "Europe/Berlin", "de-DE,de;q=0.9,en;q=0.7"),
+        ("CA", "Canada", "America/Toronto", "en-CA,en;q=0.9,fr-CA;q=0.7"),
     ]
     for code, name, timezone_name, accept_language in defaults:
         conn.execute(
@@ -126,10 +145,18 @@ def ensure_defaults(conn):
 
 def meta(conn):
     load_local_env(override=True)
-    geos = rows_to_dicts(conn.execute("SELECT code, name FROM geos ORDER BY code"))
+    geo_placeholders = ",".join("?" for _ in ACTIVE_GEOS)
+    geos = rows_to_dicts(
+        conn.execute(
+            f"SELECT code, name FROM geos WHERE code IN ({geo_placeholders}) ORDER BY code",
+            ACTIVE_GEOS,
+        )
+    )
     for geo in geos:
         geo["scan_supported"] = geo["code"] in SUPPORTED_SCAN_GEOS
         geo["proxy_ready"] = bool(os.environ.get(f"GEO_PROXY_{geo['code']}"))
+        geo["no_proxy_scan"] = geo["code"] in NO_PROXY_SCAN_GEOS
+        geo["scan_ready"] = geo["scan_supported"] and (geo["proxy_ready"] or geo["no_proxy_scan"])
     runs = rows_to_dicts(
         conn.execute(
             """
@@ -145,12 +172,15 @@ def meta(conn):
     )
     brands = rows_to_dicts(
         conn.execute(
-            """
+            f"""
             SELECT DISTINCT b.name
             FROM brands b
             JOIN brand_runs br ON br.brand_id = b.id
+            JOIN runs r ON r.id = br.run_id
+            WHERE r.geo_code IN ({geo_placeholders})
             ORDER BY b.name
-            """
+            """,
+            ACTIVE_GEOS,
         )
     )
     return {"geos": geos, "runs": runs, "brands": brands}
@@ -191,7 +221,8 @@ def load_games(conn, run_id):
         conn.execute(
             """
             SELECT b.name AS brand, g.position, g.category, g.category_label,
-                   g.category_canonical, g.title, g.provider, g.identity, g.is_geo_available
+                   g.category_canonical, g.title, g.provider, g.identity,
+                   g.is_geo_available, g.volatility, g.collections_json
             FROM games g
             JOIN brand_runs br ON br.id = g.brand_run_id
             JOIN brands b ON b.id = br.brand_id
@@ -203,6 +234,10 @@ def load_games(conn, run_id):
     )
     for row in rows:
         row["canonical"] = canonical_for_game(row)
+        try:
+            row["collections"] = json.loads(row.pop("collections_json") or "[]")
+        except (TypeError, ValueError):
+            row["collections"] = []
     return rows
 
 
@@ -227,13 +262,138 @@ def diff_games(current_games, previous_games, canonical=None):
     return result
 
 
+def _cut_games(games, reference, title_reference, predicate, limit=40):
+    """The actual slots in a cut, resolved + tagged with their volatility band."""
+    selected = games if predicate is None else [g for g in games if predicate(g)]
+    rows = []
+    for game in selected[:limit]:
+        verdict = resolve(game, reference, title_reference, ENABLE_ESTIMATE)
+        rows.append(
+            {
+                "title": game.get("title"),
+                "provider": game.get("provider"),
+                "band": verdict["band"],
+                "source": verdict["source"],
+                "volatility": verdict["score"],
+            }
+        )
+    return rows
+
+
+def _brand_categories(games, reference, title_reference, max_categories=3, per_category=15):
+    """First N lobby shelves (in the casino's own order) with their slots.
+
+    Games are already in lobby/scan order; we group by the shelf each game was
+    first seen on, keep the first N shelves, and list their slots with bands.
+    """
+    order = []
+    buckets = {}
+    for game in games:
+        label = game.get("category_label") or game.get("category") or "Other"
+        if label not in buckets:
+            buckets[label] = []
+            order.append(label)
+        buckets[label].append(game)
+
+    categories = []
+    for label in order[:max_categories]:
+        rows = []
+        for rank, game in enumerate(buckets[label][:per_category], start=1):
+            verdict = resolve(game, reference, title_reference, ENABLE_ESTIMATE)
+            rows.append(
+                {
+                    "rank": rank,
+                    "title": game.get("title"),
+                    "provider": game.get("provider"),
+                    "band": verdict["band"],
+                    "source": verdict["source"],
+                }
+            )
+        categories.append({"label": label, "games": rows})
+    return categories
+
+
+def compute_volatility(all_games):
+    """Volatility mix + slot lists (per brand + overall) for every game in the run.
+
+    Computed from the full, unfiltered game list so the comparison panel always
+    shows both brands regardless of the active brand filter. Each cut also carries
+    the actual slots (with band) so the lobby's build logic is visible.
+    """
+    # Volatility is a slots concept — drop any stray live/table games.
+    all_games = [g for g in all_games if is_slot(g)]
+    reference = build_reference_index(all_games)
+    title_reference = build_title_index(all_games)
+
+    def first_three_shelf_games(games):
+        order = []
+        for game in games:
+            label = game.get("category_label") or game.get("category") or "Other"
+            if label not in order:
+                order.append(label)
+        keep = set(order[:3])
+        return [g for g in games if (g.get("category_label") or g.get("category") or "Other") in keep]
+
+    def block(games, predicate):
+        summary = summarize_mix(games, reference, predicate, title_reference, ENABLE_ESTIMATE)
+        summary["games"] = _cut_games(games, reference, title_reference, predicate)
+        return summary
+
+    def cuts(games):
+        return {
+            "mix": block(games, None),
+            "bonus": block(games, is_bonus_game),
+            "first3": block(first_three_shelf_games(games), None),
+            "categories": _brand_categories(games, reference, title_reference),
+        }
+
+    brands = sorted({game["brand"] for game in all_games})
+    return {
+        "bands": BANDS_ORDER,
+        "by_brand": {brand: cuts([g for g in all_games if g["brand"] == brand]) for brand in brands},
+        "overall": cuts(all_games),
+    }
+
+
+def bonuses_payload(conn):
+    """Bonus catalog (from authenticated HAR), enriched with FS-game volatility."""
+    path = ROOT / "data" / "bonuses_ca.json"
+    if not path.exists():
+        return {"brands": {}, "error": "No bonus data yet. Extract it from a HAR first."}
+    catalog = json.loads(path.read_text(encoding="utf-8"))
+
+    run = pick_run(conn, "CA")
+    games = [g for g in load_games(conn, run["id"]) if is_slot(g)] if run else []
+    reference = build_reference_index(games)
+    title_reference = build_title_index(games)
+
+    for info in catalog.get("brands", {}).values():
+        for offer in info.get("offers", []):
+            for slot in offer.get("slots", []):
+                verdict = resolve(
+                    {
+                        "title": slot.get("title"),
+                        "provider": slot.get("provider", ""),
+                        "volatility": slot.get("volatility"),
+                        "collections": [],
+                    },
+                    reference,
+                    title_reference,
+                    ENABLE_ESTIMATE,
+                )
+                slot["band"] = verdict["band"]
+                slot["source"] = verdict["source"]
+    return catalog
+
+
 def overview(conn, params):
-    geo = (params.get("geo") or "AU").upper()
+    geo = (params.get("geo") or DEFAULT_GEO).upper()
     run = pick_run(conn, geo, params.get("run_id"))
     if not run:
         return {"error": f"No {geo} run found. Import snapshots or run a live scan first."}
     previous = previous_run(conn, run)
     games = load_games(conn, run["id"])
+    volatility = compute_volatility(games)
     previous_games = load_games(conn, previous["id"]) if previous else []
 
     brand = params.get("brand") or "all"
@@ -271,6 +431,7 @@ def overview(conn, params):
         "new_section": new_section[:80],
         "new_section_diff": new_section_diff,
         "diff": all_diff,
+        "volatility": volatility,
         "games": games[:250],
     }
 
@@ -313,6 +474,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/jobs":
             json_response(self, {"jobs": list(JOBS.values())[-10:]})
+            return
+        if parsed.path == "/api/bonuses":
+            with connect(DEFAULT_DB_PATH) as conn:
+                init_db(conn)
+                json_response(self, bonuses_payload(conn))
             return
         self.serve_static(parsed.path)
 

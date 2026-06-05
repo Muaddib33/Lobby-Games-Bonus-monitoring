@@ -3,40 +3,55 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Lobby Radar Starter</title>
+    <title>Lobby Radar — Canada</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <main class="shell">
       <header class="topbar">
         <div>
-          <p>Product intelligence starter</p>
+          <p>Product intelligence · Canada</p>
           <h1>Competitor Lobby Radar</h1>
         </div>
-        <button id="scanButton" type="button">Run live scan</button>
+        <div class="header-actions">
+          <a class="nav-link" href="/bonuses.html">Bonus Radar →</a>
+          <button id="scanButton" type="button">Run live scan</button>
+        </div>
       </header>
 
       <section class="toolbar">
         <label>Geo <select id="geoSelect"></select></label>
         <label>Brand <select id="brandSelect"></select></label>
-        <label>Search <input id="searchInput" placeholder="Game, provider, brand" /></label>
-      </section>
-
-      <section class="proxy-panel">
-        <details>
-          <summary>Proxy setup for live scan</summary>
-          <div class="proxy-grid">
-            <label>AU proxy <input id="proxyAuInput" placeholder="http://USER:PASSWORD@HOST:PORT" /></label>
-            <label>DE proxy <input id="proxyDeInput" placeholder="http://USER:PASSWORD@HOST:PORT" /></label>
-            <button id="saveProxyButton" type="button">Save proxy</button>
-          </div>
-          <p id="proxyStatus">Saved locally to .env. Do not commit this file.</p>
-        </details>
+        <label>Search <input id="searchInput" placeholder="Game or provider" /></label>
       </section>
 
       <section class="proof" id="runProof">Loading run proof...</section>
 
       <section class="score-grid" id="scoreGrid"></section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Volatility Radar</h2>
+          <span id="volatilityCut">
+            <select id="volatilityCutSelect">
+              <option value="first3" selected>First 3 shelves</option>
+              <option value="bonus">Bonus / promo slots</option>
+              <option value="mix">Whole lobby</option>
+            </select>
+          </span>
+        </div>
+        <p class="hint">Low 1-2 · Medium 3-4 · High 5-6 · Unknown = no rating found. A <b>~</b> chip = AI-estimated from the game's mechanic (not the operator's number). Live/table games are excluded.</p>
+        <div id="volatilityBoards" class="volatility-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Top slots — side by side</h2>
+          <span id="topSlotsCount"></span>
+        </div>
+        <p class="hint">Order = each slot's position in the casino's own lobby (the operator's promo priority; 1 = first on the shelf). First 3 shelves per brand, compared directly.</p>
+        <div id="topSlotsCompare" class="compare-grid"></div>
+      </section>
 
       <section class="panel">
         <div class="panel-head">
@@ -60,27 +75,6 @@
           </div>
           <div id="providersList" class="pill-list"></div>
         </article>
-      </section>
-
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Games</h2>
-          <span id="gameCount">0</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Brand</th>
-                <th>Section</th>
-                <th>#</th>
-                <th>Game</th>
-                <th>Provider</th>
-              </tr>
-            </thead>
-            <tbody id="gamesTable"></tbody>
-          </table>
-        </div>
       </section>
     </main>
 

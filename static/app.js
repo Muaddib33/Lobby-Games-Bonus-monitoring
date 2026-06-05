@@ -1,5 +1,6 @@
 const state = { meta: null, overview: null };
 const el = (id) => document.getElementById(id);
+const DEFAULT_GEO = "CA";
 
 async function getJson(url) {
   const response = await fetch(url);
@@ -23,12 +24,12 @@ function score(value, label) {
 }
 
 function fillFilters() {
-  const selectedGeo = el("geoSelect").value || "AU";
+  const selectedGeo = el("geoSelect").value || DEFAULT_GEO;
   el("geoSelect").replaceChildren(
     ...state.meta.geos.map((geo) => {
       const option = document.createElement("option");
       option.value = geo.code;
-      option.textContent = `${geo.code}${geo.proxy_ready ? " live-ready" : " replay-ready"}`;
+      option.textContent = `${geo.code}${geo.scan_ready ? " live-ready" : " replay-ready"}`;
       option.selected = geo.code === selectedGeo;
       return option;
     }),
@@ -39,7 +40,7 @@ function fillFilters() {
     ...brandOptions.map((brand) => {
       const option = document.createElement("option");
       option.value = brand.name;
-      option.textContent = brand.name === "all" ? "All brands" : brand.name;
+      option.textContent = brand.name === "all" ? "Both brands" : brand.name;
       option.selected = brand.name === selectedBrand;
       return option;
     }),
@@ -77,27 +78,131 @@ function renderNewDiff(diff) {
   el("newDiff").replaceChildren(...nodes);
 }
 
-function renderGames(games) {
-  el("gameCount").textContent = games.length;
-  const rows = games.map((game) => {
-    const row = document.createElement("tr");
-    row.innerHTML = `
-      <td>${game.brand}</td>
-      <td>${game.category_label || game.category || game.canonical}</td>
-      <td>${game.position}</td>
-      <td>${game.title}</td>
-      <td>${game.provider || "Unknown"}</td>
-    `;
-    return row;
+const BAND_META = {
+  low: { label: "Low", className: "band-low" },
+  medium: { label: "Medium", className: "band-medium" },
+  high: { label: "High", className: "band-high" },
+  unknown: { label: "Unknown", className: "band-unknown" },
+};
+
+function bandChip(band, source) {
+  const meta = BAND_META[band] || { label: band, className: "" };
+  const est = source === "estimated";
+  return `<span class="vchip ${meta.className}${est ? " vchip-est" : ""}" title="${source || ""}">${est ? "~" : ""}${meta.label}</span>`;
+}
+
+function selectedBrands(volatility) {
+  const brandSel = el("brandSelect").value || "all";
+  return Object.keys(volatility.by_brand).filter((b) => brandSel === "all" || b === brandSel);
+}
+
+function volatilityBoard(brand, summary, bands) {
+  const board = document.createElement("article");
+  board.className = "volatility-board";
+  const total = summary.total || 0;
+  const rows = bands
+    .map((band) => {
+      const meta = BAND_META[band] || { label: band, className: "" };
+      const pct = (summary.percentages && summary.percentages[band]) || 0;
+      const count = (summary.counts && summary.counts[band]) || 0;
+      return `
+        <div class="band-row">
+          <span class="band-name">${meta.label}</span>
+          <span class="band-track"><span class="band-fill ${meta.className}" style="width:${pct}%"></span></span>
+          <span class="band-value">${pct}% <small>(${count})</small></span>
+        </div>`;
+    })
+    .join("");
+
+  const allSlots = summary.games || [];
+  const slots = allSlots.slice(0, 12);
+  const slotRows = slots
+    .map(
+      (game) => `
+        <div class="slot-row">
+          <span class="slot-title">${game.title || ""}</span>
+          <span class="slot-provider">${game.provider || ""}</span>
+          ${bandChip(game.band, game.source)}
+        </div>`,
+    )
+    .join("");
+  const more = allSlots.length > slots.length ? `<p class="hint">+${allSlots.length - slots.length} more</p>` : "";
+  const slotBlock = allSlots.length
+    ? `<div class="slot-list">${slotRows}</div>${more}`
+    : `<div class="empty">No slots in this cut.</div>`;
+
+  board.innerHTML = `
+    <div class="board-head">
+      <strong>${brand}</strong>
+      <span>${total} games</span>
+    </div>
+    ${rows}
+    <div class="slot-divider"></div>
+    ${slotBlock}`;
+  return board;
+}
+
+function renderVolatility(volatility) {
+  const container = el("volatilityBoards");
+  if (!volatility || !volatility.by_brand || !Object.keys(volatility.by_brand).length) {
+    container.innerHTML = `<div class="empty">No volatility data for this run. Run a Canada scan to populate it.</div>`;
+    return;
+  }
+  const cut = el("volatilityCutSelect").value || "mix";
+  const bands = volatility.bands || ["low", "medium", "high", "unknown"];
+  const boards = selectedBrands(volatility).map((brand) =>
+    volatilityBoard(brand, volatility.by_brand[brand][cut] || volatility.by_brand[brand].mix, bands),
+  );
+  container.replaceChildren(...boards);
+}
+
+function renderTopSlots(volatility) {
+  const container = el("topSlotsCompare");
+  if (!volatility || !volatility.by_brand || !Object.keys(volatility.by_brand).length) {
+    container.innerHTML = `<div class="empty">No data. Run a Canada scan.</div>`;
+    el("topSlotsCount").textContent = "";
+    return;
+  }
+  const search = (el("searchInput").value || "").toLowerCase();
+  const brands = selectedBrands(volatility);
+  const columns = brands.map((brand) => {
+    const cats = volatility.by_brand[brand].categories || [];
+    const catHtml = cats
+      .map((cat) => {
+        const rows = cat.games
+          .filter((g) => !search || `${g.title} ${g.provider || ""}`.toLowerCase().includes(search))
+          .map(
+            (g) => `
+              <div class="slot-row">
+                <span class="slot-rank">${g.rank}</span>
+                <span class="slot-title">${g.title || ""}</span>
+                <span class="slot-provider">${g.provider || ""}</span>
+                ${bandChip(g.band, g.source)}
+              </div>`,
+          )
+          .join("");
+        return `
+          <div class="compare-cat">
+            <div class="cat-head">${cat.label}</div>
+            ${rows || '<div class="empty">—</div>'}
+          </div>`;
+      })
+      .join("");
+    return `
+      <article class="compare-col">
+        <div class="compare-col-head">${brand}</div>
+        ${catHtml || '<div class="empty">No shelves.</div>'}
+      </article>`;
   });
-  el("gamesTable").replaceChildren(...rows);
+  container.innerHTML = columns.join("");
+  el("topSlotsCount").textContent = `${brands.length} ${brands.length === 1 ? "brand" : "brands"} · first 3 shelves`;
 }
 
 function currentParams() {
   const params = new URLSearchParams();
-  params.set("geo", el("geoSelect").value || "AU");
-  params.set("brand", el("brandSelect").value || "all");
-  params.set("search", el("searchInput").value || "");
+  params.set("geo", el("geoSelect").value || DEFAULT_GEO);
+  params.set("brand", "all");
+  params.set("search", "");
   return params;
 }
 
@@ -106,6 +211,8 @@ async function loadOverview() {
   state.overview = data;
   if (data.error) {
     el("runProof").textContent = data.error;
+    el("volatilityBoards").innerHTML = `<div class="empty">${data.error}</div>`;
+    el("topSlotsCompare").innerHTML = "";
     return;
   }
   el("runProof").textContent = `${data.run.geo_code} | ${data.run.run_at} | ${data.proxy.country || "no geo proof"} / ${data.proxy.city || "unknown city"}`;
@@ -116,10 +223,18 @@ async function loadOverview() {
     score(data.stats.providers, "Providers"),
   );
   el("newCount").textContent = `${data.stats.new_section_games} games`;
+  renderVolatility(data.volatility);
+  renderTopSlots(data.volatility);
   renderNewDiff(data.new_section_diff);
   renderPills(el("groupsList"), data.groups);
   renderPills(el("providersList"), data.top_providers);
-  renderGames(data.games);
+}
+
+function rerenderFromState() {
+  if (state.overview && state.overview.volatility) {
+    renderVolatility(state.overview.volatility);
+    renderTopSlots(state.overview.volatility);
+  }
 }
 
 async function refreshMeta() {
@@ -130,7 +245,7 @@ async function refreshMeta() {
 async function runScan() {
   el("scanButton").disabled = true;
   el("scanButton").textContent = "Scanning...";
-  const result = await postJson("/api/scan", { geo: el("geoSelect").value || "AU" });
+  const result = await postJson("/api/scan", { geo: el("geoSelect").value || DEFAULT_GEO });
   if (result.error) {
     alert(result.error);
   } else {
@@ -140,23 +255,14 @@ async function runScan() {
   el("scanButton").textContent = "Run live scan";
 }
 
-async function saveProxy() {
-  const result = await postJson("/api/proxy-env", {
-    GEO_PROXY_AU: el("proxyAuInput").value,
-    GEO_PROXY_DE: el("proxyDeInput").value,
-  });
-  const ready = result.ready || {};
-  el("proxyStatus").textContent = `Saved. AU: ${ready.GEO_PROXY_AU ? "ready" : "missing"} / DE: ${ready.GEO_PROXY_DE ? "ready" : "missing"}`;
-  await refreshMeta();
-}
-
 async function boot() {
   await refreshMeta();
   await loadOverview();
-  ["geoSelect", "brandSelect"].forEach((id) => el(id).addEventListener("change", loadOverview));
-  el("searchInput").addEventListener("input", loadOverview);
+  el("geoSelect").addEventListener("change", loadOverview);
+  el("brandSelect").addEventListener("change", rerenderFromState);
+  el("searchInput").addEventListener("input", rerenderFromState);
+  el("volatilityCutSelect").addEventListener("change", rerenderFromState);
   el("scanButton").addEventListener("click", runScan);
-  el("saveProxyButton").addEventListener("click", saveProxy);
 }
 
 boot();

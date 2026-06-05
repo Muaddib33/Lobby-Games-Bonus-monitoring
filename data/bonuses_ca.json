@@ -1,0 +1,473 @@
+{
+  "source": "Authenticated HAR snapshots (winlion.com.har, only.win.har)",
+  "captured": "2026-06-05",
+  "note": "Login-only data — a static snapshot, not live.",
+  "brands": {
+    "WinLion": {
+      "offers": [
+        {
+          "title": "1st Deposit Bonus",
+          "kind": "deposit",
+          "depositMatch": true,
+          "percent": 100,
+          "wager": 40,
+          "minDeposit": 40,
+          "maxBonus": 500,
+          "fsBonuses": 9,
+          "fsTiers": [
+            20
+          ],
+          "slots": [
+            {
+              "title": "Coin Spark",
+              "provider": "Croco",
+              "volatility": null
+            },
+            {
+              "title": "Piggy Party",
+              "provider": "Croco",
+              "volatility": null
+            },
+            {
+              "title": "Coin Train",
+              "provider": "Croco",
+              "volatility": null
+            }
+          ]
+        },
+        {
+          "title": "2nd Deposit Bonus",
+          "kind": "deposit",
+          "depositMatch": true,
+          "percent": 125,
+          "wager": 40,
+          "minDeposit": 30,
+          "maxBonus": 500,
+          "fsBonuses": 0,
+          "fsTiers": [],
+          "slots": []
+        },
+        {
+          "title": "3rd Deposit Bonus",
+          "kind": "deposit",
+          "depositMatch": true,
+          "percent": 75,
+          "wager": 40,
+          "minDeposit": 30,
+          "maxBonus": 500,
+          "fsBonuses": 0,
+          "fsTiers": [],
+          "slots": []
+        },
+        {
+          "title": "4th Deposit Bonus",
+          "kind": "deposit",
+          "depositMatch": true,
+          "percent": 100,
+          "wager": 40,
+          "minDeposit": 40,
+          "maxBonus": 500,
+          "fsBonuses": 3,
+          "fsTiers": [
+            20
+          ],
+          "slots": [
+            {
+              "title": "Coin Spark",
+              "provider": "Croco",
+              "volatility": null
+            },
+            {
+              "title": "Piggy Party",
+              "provider": "Croco",
+              "volatility": null
+            },
+            {
+              "title": "Coin Train",
+              "provider": "Croco",
+              "volatility": null
+            }
+          ]
+        },
+        {
+          "title": "Monday",
+          "kind": "reload",
+          "depositMatch": false,
+          "percent": null,
+          "wager": 40,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 9,
+          "fsTiers": [
+            40,
+            50,
+            100
+          ],
+          "slots": [
+            {
+              "title": "Vortex",
+              "provider": "Turbo Games",
+              "volatility": null
+            }
+          ]
+        },
+        {
+          "title": "Tuesday",
+          "kind": "reload",
+          "depositMatch": false,
+          "percent": null,
+          "wager": 40,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 4,
+          "fsTiers": [
+            25
+          ],
+          "slots": [
+            {
+              "title": "Only Coins Express",
+              "provider": "Gamzix",
+              "volatility": 3
+            },
+            {
+              "title": "Only Coins",
+              "provider": "Gamzix",
+              "volatility": 3
+            },
+            {
+              "title": "3x3: 27 Ways",
+              "provider": "Gamzix",
+              "volatility": 2
+            }
+          ]
+        },
+        {
+          "title": "Wednesday",
+          "kind": "reload",
+          "depositMatch": false,
+          "percent": null,
+          "wager": 40,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 5,
+          "fsTiers": [
+            40,
+            100
+          ],
+          "slots": [
+            {
+              "title": "The Dog House",
+              "provider": "Pragmatic Play",
+              "volatility": 6
+            }
+          ]
+        },
+        {
+          "title": "Thursday",
+          "kind": "reload",
+          "depositMatch": false,
+          "percent": null,
+          "wager": 40,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 5,
+          "fsTiers": [
+            25,
+            50
+          ],
+          "slots": [
+            {
+              "title": "Only Coins Express",
+              "provider": "Gamzix",
+              "volatility": 3
+            },
+            {
+              "title": "3x3: 27 Ways",
+              "provider": "Gamzix",
+              "volatility": 2
+            },
+            {
+              "title": "Only Coins",
+              "provider": "Gamzix",
+              "volatility": 3
+            },
+            {
+              "title": "Vortex",
+              "provider": "Turbo Games",
+              "volatility": null
+            }
+          ]
+        },
+        {
+          "title": "Friday",
+          "kind": "reload",
+          "depositMatch": true,
+          "percent": 50,
+          "wager": 40,
+          "minDeposit": 50,
+          "maxBonus": 250,
+          "fsBonuses": 0,
+          "fsTiers": [],
+          "slots": []
+        },
+        {
+          "title": "Saturday",
+          "kind": "reload",
+          "depositMatch": true,
+          "percent": 30,
+          "wager": 40,
+          "minDeposit": 50,
+          "maxBonus": 150,
+          "fsBonuses": 2,
+          "fsTiers": [
+            25
+          ],
+          "slots": [
+            {
+              "title": "Coin Train",
+              "provider": "Croco",
+              "volatility": null
+            },
+            {
+              "title": "Vortex",
+              "provider": "Turbo Games",
+              "volatility": null
+            }
+          ]
+        },
+        {
+          "title": "Sunday",
+          "kind": "reload",
+          "depositMatch": true,
+          "percent": 40,
+          "wager": 40,
+          "minDeposit": 50,
+          "maxBonus": 150,
+          "fsBonuses": 2,
+          "fsTiers": [
+            30
+          ],
+          "slots": [
+            {
+              "title": "Vortex",
+              "provider": "Turbo Games",
+              "volatility": null
+            }
+          ]
+        },
+        {
+          "title": "Rocky Mountaineer Tournament",
+          "kind": "tournament",
+          "depositMatch": false,
+          "percent": null,
+          "wager": null,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 0,
+          "fsTiers": [],
+          "slots": []
+        },
+        {
+          "title": "Weekly Slots Race",
+          "kind": "tournament",
+          "depositMatch": false,
+          "percent": null,
+          "wager": null,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 0,
+          "fsTiers": [],
+          "slots": []
+        },
+        {
+          "title": "Slot of the week: Red Hot 100",
+          "kind": "tournament",
+          "depositMatch": false,
+          "percent": null,
+          "wager": null,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 0,
+          "fsTiers": [],
+          "slots": []
+        },
+        {
+          "title": "Gold Wheel of Fortune",
+          "kind": "wheel",
+          "depositMatch": false,
+          "percent": null,
+          "wager": null,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 0,
+          "fsTiers": [],
+          "slots": []
+        },
+        {
+          "title": "Bronze Wheel of Fortune",
+          "kind": "wheel",
+          "depositMatch": false,
+          "percent": null,
+          "wager": null,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 0,
+          "fsTiers": [],
+          "slots": []
+        },
+        {
+          "title": "Silver Wheel of Fortune",
+          "kind": "wheel",
+          "depositMatch": false,
+          "percent": null,
+          "wager": null,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 0,
+          "fsTiers": [],
+          "slots": []
+        }
+      ]
+    },
+    "OnlyWin": {
+      "offers": [
+        {
+          "title": "Welcome bonus 1st deposit",
+          "kind": "deposit",
+          "depositMatch": true,
+          "percent": 100,
+          "wager": 40,
+          "minDeposit": 30,
+          "maxBonus": 500,
+          "fsBonuses": 4,
+          "fsTiers": [
+            25
+          ],
+          "slots": [
+            {
+              "title": "4 Pots Of Egypt",
+              "provider": "3Oaks",
+              "volatility": null
+            },
+            {
+              "title": "Wolf Gold",
+              "provider": "Pragmatic Play",
+              "volatility": 4
+            },
+            {
+              "title": "Magic Clovers",
+              "provider": "3Oaks",
+              "volatility": null
+            }
+          ]
+        },
+        {
+          "title": "Welcome bonus 2nd deposit",
+          "kind": "deposit",
+          "depositMatch": true,
+          "percent": 120,
+          "wager": 40,
+          "minDeposit": 30,
+          "maxBonus": 850,
+          "fsBonuses": 1,
+          "fsTiers": [
+            75
+          ],
+          "slots": [
+            {
+              "title": "The Catfather Part II",
+              "provider": "Pragmatic Play",
+              "volatility": 1
+            }
+          ]
+        },
+        {
+          "title": "Welcome bonus 3rd deposit",
+          "kind": "deposit",
+          "depositMatch": true,
+          "percent": 200,
+          "wager": 40,
+          "minDeposit": 30,
+          "maxBonus": 750,
+          "fsBonuses": 1,
+          "fsTiers": [
+            125
+          ],
+          "slots": [
+            {
+              "title": "Coin Volcano",
+              "provider": "3Oaks",
+              "volatility": 4
+            }
+          ]
+        },
+        {
+          "title": "Monday",
+          "kind": "reload",
+          "depositMatch": true,
+          "percent": 45,
+          "wager": 35,
+          "minDeposit": 45,
+          "maxBonus": 150,
+          "fsBonuses": 0,
+          "fsTiers": [],
+          "slots": []
+        },
+        {
+          "title": "Tuesday",
+          "kind": "reload",
+          "depositMatch": false,
+          "percent": null,
+          "wager": 40,
+          "minDeposit": null,
+          "maxBonus": null,
+          "fsBonuses": 2,
+          "fsTiers": [],
+          "slots": [
+            {
+              "title": "Release the Kraken 2",
+              "provider": "Pragmatic Play",
+              "volatility": 3
+            }
+          ]
+        },
+        {
+          "title": "Wednesday",
+          "kind": "reload",
+          "depositMatch": true,
+          "percent": 30,
+          "wager": 35,
+          "minDeposit": 50,
+          "maxBonus": 100,
+          "fsBonuses": 1,
+          "fsTiers": [],
+          "slots": [
+            {
+              "title": "Magic Clovers",
+              "provider": "3Oaks",
+              "volatility": null
+            }
+          ]
+        },
+        {
+          "title": "Saturday",
+          "kind": "reload",
+          "depositMatch": true,
+          "percent": 50,
+          "wager": 35,
+          "minDeposit": 70,
+          "maxBonus": 100,
+          "fsBonuses": 2,
+          "fsTiers": [],
+          "slots": [
+            {
+              "title": "Spring Bunny",
+              "provider": "Onlyplay",
+              "volatility": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
